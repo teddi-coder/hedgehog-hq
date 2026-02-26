@@ -448,7 +448,112 @@ interface UploadedFile {
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
 
+// ─── Welcome / Auth screen ─────────────────────────────────────────────────────
+
+const ACCESS_PASSWORD = import.meta.env.VITE_ACCESS_PASSWORD as string | undefined
+
+function WelcomeScreen({ onAuth }: { onAuth: (name: string) => void }) {
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) { setError('Please enter your name.'); return }
+    if (ACCESS_PASSWORD && password !== ACCESS_PASSWORD) { setError('Incorrect password.'); return }
+    localStorage.setItem('mm_authed', 'true')
+    localStorage.setItem('mm_user_name', name.trim())
+    onAuth(name.trim())
+  }
+
+  return (
+    <div style={{
+      height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: c.navy, ...font, color: c.white,
+    }}>
+      <div style={{ width: '100%', maxWidth: 420, padding: '0 24px' }}>
+
+        {/* Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 40 }}>
+          <MMLogo size={44} color={c.white} />
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 22, letterSpacing: '-0.02em' }}>
+              mechanic <span style={{ color: c.orange }}>hq</span>
+            </div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 2 }}>
+              Content engine
+            </div>
+          </div>
+        </div>
+
+        {/* Intro */}
+        <div style={{ marginBottom: 32 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 10 }}>
+            Your AI-powered marketing content tool.
+          </div>
+          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.7 }}>
+            Generate blogs, ads, social posts, and more — written in the Mechanic Marketing voice, ready to review and publish.
+          </div>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.45)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }}>
+              Your name
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={e => { setName(e.target.value); setError('') }}
+              placeholder="e.g. Sarah"
+              autoFocus
+              style={{ ...darkInput, width: '100%', boxSizing: 'border-box' }}
+            />
+          </div>
+
+          {ACCESS_PASSWORD && (
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.45)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }}>
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={e => { setPassword(e.target.value); setError('') }}
+                placeholder="Enter password"
+                style={{ ...darkInput, width: '100%', boxSizing: 'border-box' }}
+              />
+            </div>
+          )}
+
+          {error && (
+            <div style={{ fontSize: 12, color: c.red, padding: '8px 12px', background: 'rgba(255,143,171,0.1)', borderRadius: 8 }}>
+              {error}
+            </div>
+          )}
+
+          <button type="submit" style={{ ...btn(c.orange, c.navy), padding: '13px', fontSize: 13, marginTop: 4 }}>
+            Get started
+          </button>
+        </form>
+
+        <div style={{ marginTop: 32, fontSize: 11, color: 'rgba(255,255,255,0.2)', textAlign: 'center' }}>
+          Mechanic Marketing &copy; {new Date().getFullYear()}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+
 export default function App() {
+  const [isAuthed, setIsAuthed] = useState(() =>
+    !ACCESS_PASSWORD ? true : localStorage.getItem('mm_authed') === 'true'
+  )
+  const [currentUser, setCurrentUser] = useState(() => localStorage.getItem('mm_user_name') || '')
+
   const [activeTab, setActiveTab] = useState(0)
 
   // Generate tab state
@@ -456,7 +561,7 @@ export default function App() {
     contentType: 'blog', topic: '', keywords: '', wordCount: '',
     audience: 'Mechanics / Auto trades', audienceOther: '',
     goal: 'Drive leads / enquiries', goalOther: '',
-    additionalContext: '', createdBy: TEAM_MEMBERS[0],
+    additionalContext: '', createdBy: localStorage.getItem('mm_user_name') || '',
   })
   const [output, setOutput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -671,6 +776,10 @@ Go straight into the deliverable. No preamble, no planning notes, no "before wri
     (!libSearch || item.topic?.toLowerCase().includes(libSearch.toLowerCase()) || item.content?.toLowerCase().includes(libSearch.toLowerCase()))
   )
 
+  if (!isAuthed) {
+    return <WelcomeScreen onAuth={name => { setCurrentUser(name); setBrief(b => ({ ...b, createdBy: name })); setIsAuthed(true) }} />
+  }
+
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: c.offwhite, ...font, color: c.text, overflow: 'hidden' }}>
 
@@ -685,7 +794,7 @@ Go straight into the deliverable. No preamble, no planning notes, no "before wri
                 mechanic <span style={{ color: c.orange }}>hq</span>
               </div>
               <div style={{ ...font, fontSize: 10, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 1 }}>
-                Internal content engine
+                Content engine
               </div>
             </div>
           </div>
@@ -804,11 +913,9 @@ Go straight into the deliverable. No preamble, no planning notes, no "before wri
 
             {/* Created By */}
             <div>
-              <label style={labelStyle}>Created By</label>
-              <select value={brief.createdBy} onChange={e => setBrief(b => ({ ...b, createdBy: e.target.value }))}
-                style={{ ...darkInput, appearance: 'none' }}>
-                {TEAM_MEMBERS.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
+              <label style={labelStyle}>Your name</label>
+              <input type="text" value={brief.createdBy} onChange={e => setBrief(b => ({ ...b, createdBy: e.target.value }))}
+                placeholder="Your name" style={darkInput} />
             </div>
 
             {error && <div style={{ ...font, fontSize: 12, color: c.red, padding: '8px 12px', background: 'rgba(255,143,171,0.1)', borderRadius: 8 }}>{error}</div>}
